@@ -105,3 +105,4 @@ for(const id of ['fans','cur0','cur1','cur2','cur3'])$(id).addEventListener('key
 $('lang').onclick=()=>{lang=lang==='en'?'lv':'en';translate();renderConfirmedArena()};$('preset').addEventListener('change',calcPreset);translate();
 document.querySelectorAll('#ratioSwitch [data-ratio]').forEach(b=>b.addEventListener('click',()=>{ratio=b.dataset.ratio;document.querySelectorAll('#ratioSwitch [data-ratio]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));calc();}));
  document.querySelectorAll('#presetRatioSwitch [data-ratio]').forEach(b=>b.addEventListener('click',()=>{presetRatio=b.dataset.ratio;document.querySelectorAll('#presetRatioSwitch [data-ratio]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));calcPreset();}));</script></body></html>
+ 

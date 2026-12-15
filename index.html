@@ -222,7 +222,7 @@ function rangeText(k,i){const [a,b]=ranges[k][i],fmt=x=>x.toLocaleString(lang===
 function modelLabels(){document.querySelectorAll('[data-ratio]').forEach(b=>{const k=b.dataset.ratio;const t=modelName(k)+' — '+ratios[k].map(x=>(x/100).toLocaleString(lang==='lv'?'lv-LV':'en-GB')).join(' / ')+'%';b.title=t;b.setAttribute('aria-label',t)})}
 function rangeScore(p,k){const r=ranges[k];return 100-Math.max(r.reduce((s,[lo,hi],i)=>s+Math.max(0,lo-p[i]),0),r.reduce((s,[lo,hi],i)=>s+Math.max(0,p[i]-hi),0))}let ratio='59',presetRatio='59';let fanTarget=null,presetTarget=null;let lang='lv';const $=id=>document.getElementById(id);function roundSeats(seats,weights){
  const total=seats.reduce((a,b)=>a+b,0), tol=[.002,.006,.01,.05];
- if(!total)return null;
+ if(!total)return seats.map(()=>0);
  for(const unit of [1000,500,100,50,10,1]){
  const t=Math.ceil(total/unit)*unit;if(!t)continue;
  const target=weights.map(w=>t*w/10000);

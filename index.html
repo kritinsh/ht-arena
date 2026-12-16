@@ -327,9 +327,7 @@ function timedBuildPlan(current,days,unit){
  return best;
 }
 function budgetBuildPlan(current,budget,target,unit){
- const full=unit===1000?roundedBuildPlan(current,target):buildPlan(current,target);
- if(full.cost<=budget)return full;
- const weights=ratios[ratio],maxTotal=target.reduce((a,b)=>a+b,0);
+ const weights=ratios[ratio],maxTotal=current.reduce((a,b)=>a+b,0)+Math.floor(budget/45)+1;
  const plan=n=>{const total=n*unit;const seats=weights.map(w=>Math.floor(total*w/10000));const order=weights.map((w,i)=>({i,r:total*w%10000})).sort((a,b)=>b.r-a.r||a.i-b.i);const left=total-seats.reduce((a,b)=>a+b,0);for(let j=0;j<left;j++)seats[order[j].i]++;
  return unit===1000?roundedBuildPlan(current,seats):buildPlan(current,seats);};
  let lo=0,hi=Math.floor(maxTotal/unit)+1;

@@ -1629,19 +1629,21 @@ dialog.addEventListener('close',()=>link.focus());el('lang').addEventListener('c
   for(const id of ['desiredCapacity','mood'])el(id).dispatchEvent(new Event('change'));
   return true;
  }
- function applyImportedCurrency(info){
+ function applyImportedCurrency(info,diagnostic){
+  const report={worker:diagnostic??"diagnostic_missing",received:info??null};
   try{
-   if(localStorage.getItem('ht-arena-currency')!==null||new URLSearchParams(location.search).has('currency'))return;
-   if(!info||typeof info.name!=='string'||!Number.isFinite(info.rate)||info.rate<=0)return;
+   if(localStorage.getItem('ht-arena-currency')!==null||new URLSearchParams(location.search).has('currency')){report.result='saved_or_url_currency';return;}
+   if(!info||typeof info.name!=='string'||!Number.isFinite(info.rate)||info.rate<=0){report.result="invalid_or_missing_currency";return;}
    const normalize=s=>s.normalize('NFKC').trim().toLowerCase();
    const name=normalize(info.name);
    const aliases={'eur':'€','euro':'€','usd':'US$','us dollar':'US$','nok':'Kroner','dkk':'Kroner','sek':'kr','gbp':'£'};
    const symbol=normalize(aliases[name]||name);
    const matches=currencies.map((c,i)=>({c,i})).filter(({c})=>normalize(c[0])===symbol&&Math.abs(c[1]-info.rate*10)<0.0001);
-   if(matches.length!==1)return;
+   report.symbol=symbol;report.expectedRate=info.rate*10;report.symbolCandidates=currencies.filter(c=>normalize(c[0])===symbol);report.matches=matches.length;
+   if(matches.length!==1){report.result="no_unique_match";return;}
    currencySelect.value=String(matches[0].i);
-   currencySelect.dispatchEvent(new Event('change'));
-  }catch{}
+   currencySelect.dispatchEvent(new Event('change'));report.result='applied';
+  }catch{report.result="client_error";}finally{console.info("HT currency diagnostic",report);alert("HT currency diagnostic\n"+JSON.stringify(report,null,2));}
  }
  function validPayload(p,nonce){
   return p&&p.v===1&&p.state===nonce&&typeof p.revoked==='boolean'&&(p.connected===undefined||typeof p.connected==='boolean')&&Array.isArray(p.teams)&&p.teams.length>0&&p.teams.length<=10&&p.teams.every(t=>
@@ -1722,7 +1724,7 @@ dialog.addEventListener('close',()=>link.focus());el('lang').addEventListener('c
    if(!validPayload(payload,saved.nonce))throw Error('invalid data');
    if(payload.connected!==true)throw Error('connection required');
    teams=payload.teams;revoked=payload.revoked;connected=true;setAccess(true);
-   applyImportedCurrency(payload.currency);
+   applyImportedCurrency(payload.currency,payload.currencyDiagnostic);
    savedAt=Date.now();showTeams();setStatus(4);persist();
    const chosen=teams.find(t=>String(t.id)===saved.selected&&!t.error)||(teams.length===1&&!teams[0].error?teams[0]:null);
    if(chosen){

@@ -1398,8 +1398,8 @@ function forecastRanks(team,botScenario=false){
    left[i]++;left[j]++;memo.add(key);return false;
   }return dfs(0);
  }
- function maxSubset(best){for(let n=7;n>=0;n--)for(let mask=0;mask<128;mask++){if(others.filter((_,i)=>mask&(1<<i)).length!==n)continue;const r=feasible(mask,best);if(r===null)return 7;if(r)return n;}return 7;}
- const lo=8-maxSubset(true),hi=1+maxSubset(false);return Array.from({length:hi-lo+1},(_,i)=>lo+i);
+ function maxSubset(best){for(let n=7;n>=0;n--)for(let mask=0;mask<128;mask++){if(others.filter((_,i)=>mask&(1<<i)).length!==n)continue;const r=feasible(mask,best);if(r===null)return null;if(r)return n;}return null;}
+ const best=maxSubset(true),worst=maxSubset(false);if(best===null||worst===null)return null;const lo=8-best,hi=1+worst;return Array.from({length:hi-lo+1},(_,i)=>lo+i);
 }
 // Experimental, deterministic Monte Carlo: shrunk points-per-game and recent form.
 function forecastProbabilities(team,possible){
@@ -1443,7 +1443,7 @@ function advisorRender(){
  const target=field('1. '+t[2],[['',prompts[0]],...Array.from({length:8},(_,i)=>[i+1,String(i+1)])],'');
  const possible=forecastRanks(team);if(possible){for(const o of target.options)if(o.value!=='')o.disabled=!possible.includes(Number(o.value));}
  const rankNote={lv:'Matemātiski iespējamās vietas',en:'Mathematically possible positions',es:'Posiciones matemáticamente posibles',it:'Posizioni matematicamente possibili',fr:'Places mathématiquement possibles',de:'Mathematisch mögliche Plätze',pl:'Matematycznie możliwe miejsca',sv:'Matematiskt möjliga placeringar'};
- if(possible)advisorRow(plan,rankNote[lang]||rankNote.en,possible.join('–'));else plan.append(advisorNode('p','advisor-simple-variant',lang==='lv'?'Kalendāra dati nav pieejami; vietas nav ierobežotas.':'Fixture data unavailable; positions unrestricted.'));
+ if(possible)advisorRow(plan,rankNote[lang]||rankNote.en,possible.join('–'));else plan.append(advisorNode('p','advisor-simple-variant',lang==='lv'?'Kalendārs nav pārbaudīts vai aprēķins nepabeigts; vietas nav ierobežotas.':'Fixtures unverified or calculation incomplete; positions unrestricted.'));
  const realistic=possible?forecastRanks(team,true):null;
  const probabilities=forecastProbabilities(team,possible);
  if(probabilities)plan.append(advisorNode('p','advisor-simple-variant',({lv:"Vietu varbūtības: eksperimentāla simulācija (10 000 sezonu).",en:"Position probabilities: experimental simulation (10,000 seasons).",es:"Probabilidades: simulación experimental (10 000 temporadas).",it:"Probabilità: simulazione sperimentale (10.000 stagioni).",fr:"Probabilités : simulation expérimentale (10 000 saisons).",de:"Platzwahrscheinlichkeiten: experimentelle Simulation (10.000 Saisons).",pl:"Prawdopodobieństwa: symulacja eksperymentalna (10 000 sezonów).",sv:"Placeringssannolikheter: experimentell simulering (10 000 säsonger)."})[lang]));

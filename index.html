@@ -1491,9 +1491,11 @@ it:['Statistiche delle visite','Con il tuo consenso, Google Analytics usa cookie
 fr:['Statistiques de visite','Avec votre accord, Google Analytics utilise des cookies pour mesurer les visites, le pays approximatif, les appareils et les fonctions utilisées. Les données sont envoyées à Google. Modifiez votre choix en bas de page.','Refuser','Accepter','Confidentialité et cookies'],
 de:['Besuchsstatistik','Mit Ihrer Zustimmung nutzt Google Analytics Cookies zur Messung von Besuchen, ungefährem Land, Geräten und Funktionsnutzung. Daten werden an Google gesendet. Ihre Auswahl können Sie in der Fußzeile ändern.','Ablehnen','Akzeptieren','Datenschutz und Cookies']};
 const settings=document.createElement('button');settings.id='privacySettings';settings.type='button';document.getElementById('unofficialNotice').before(' · ',settings);
+const ratingLink=document.createElement('a');ratingLink.id='ratingLink';ratingLink.href='https://www83.hattrick.org/Community/CHPP/ChppProgramDetails.aspx?ApplicationId=5486';ratingLink.target='_blank';ratingLink.rel='noopener noreferrer';document.getElementById('unofficialNotice').before(' · ',ratingLink);
+const ratingLabels={lv:'Novērtē kalkulatoru',en:'Rate the calculator',es:'Valora la calculadora',it:'Valuta il calcolatore',fr:'Évaluer le calculateur',de:'Rechner bewerten',pl:'Oceń kalkulator',sv:'Betygsätt kalkylatorn'};
 const privacyLabels={lv:['Privātuma politika','Sīkdatņu iestatījumi'],en:['Privacy Policy','Cookie Settings'],es:['Política de privacidad','Configuración de cookies'],it:['Informativa sulla privacy','Impostazioni dei cookie'],fr:['Politique de confidentialité','Paramètres des cookies'],de:['Datenschutzerklärung','Cookie-Einstellungen'],pl:['Polityka prywatności','Ustawienia plików cookie'],sv:['Integritetspolicy','Cookieinställningar']};
 const supportLabels={lv:'Saziņa un atbalsts',en:'Contact & Support',es:'Contacto y soporte',it:'Contatti e assistenza',fr:'Contact et assistance',de:'Kontakt und Support',pl:'Kontakt i pomoc',sv:'Kontakt och support'};
-function translatePrivacy(){const lang=el('lang').value,t=texts[lang]||texts.en,labels=privacyLabels[lang]||privacyLabels.en;['privacyTitle','privacyText','privacyReject','privacyAccept'].forEach((k,i)=>el(k).textContent=t[i]);settings.textContent=labels[1];el('contactSupportLink').textContent=supportLabels[lang]||supportLabels.en;for(const k of ['privacyPolicyLink','privacyConsentPolicy']){const link=el(k);link.textContent=labels[0];link.href='https://ht-calc.eu/privacy.html#'+(lang==='lv'?'lv':'en');}}translatePrivacy();el('lang').addEventListener('change',translatePrivacy);
+function translatePrivacy(){const lang=el('lang').value,t=texts[lang]||texts.en,labels=privacyLabels[lang]||privacyLabels.en;['privacyTitle','privacyText','privacyReject','privacyAccept'].forEach((k,i)=>el(k).textContent=t[i]);settings.textContent=labels[1];ratingLink.textContent='☆ '+(ratingLabels[lang]||ratingLabels.en);el('contactSupportLink').textContent=supportLabels[lang]||supportLabels.en;for(const k of ['privacyPolicyLink','privacyConsentPolicy']){const link=el(k);link.textContent=labels[0];link.href='https://ht-calc.eu/privacy.html#'+(lang==='lv'?'lv':'en');}}translatePrivacy();el('lang').addEventListener('change',translatePrivacy);
 function start(){if(started||choice!=='yes')return;started=true;window['ga-disable-'+id]=false;window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments)};gtag('js',new Date());gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,send_page_view:false});gtag('event','page_view',{page_location:location.origin+location.pathname,page_referrer:document.referrer.split('?')[0].split('#')[0]});const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(script);}
 function track(name,params){if(choice==='yes'&&started&&window.gtag)gtag('event',name,params)}
 function choose(v){choice=v;try{localStorage.setItem(key,v)}catch(e){};el('analyticsConsent').hidden=true;if(v==='yes'){start();window['ga-disable-'+id]=false;}else{window['ga-disable-'+id]=true;for(const c of document.cookie.split(';')){const n=c.split('=')[0].trim();if(/^_ga(?:_|$)/.test(n)){for(const d of ['',location.hostname,'.'+location.hostname])document.cookie=n+'=; Max-Age=0; path=/'+(d?'; domain='+d:'');}}}}
@@ -1629,20 +1631,6 @@ dialog.addEventListener('close',()=>link.focus());el('lang').addEventListener('c
   for(const id of ['desiredCapacity','mood'])el(id).dispatchEvent(new Event('change'));
   return true;
  }
- function applyImportedCurrency(info){
-  try{
-   if(localStorage.getItem('ht-arena-currency')!==null||new URLSearchParams(location.search).has('currency'))return;
-   if(!info||typeof info.name!=='string'||!Number.isFinite(info.rate)||info.rate<=0)return;
-   const normalize=s=>s.normalize('NFKC').trim().toLowerCase();
-   const name=normalize(info.name);
-   const aliases={'eur':'€','euro':'€','usd':'US$','us dollar':'US$','nok':'Kroner','dkk':'Kroner','sek':'kr','gbp':'£'};
-   const symbol=normalize(aliases[name]||name);
-   const matches=currencies.map((c,i)=>({c,i})).filter(({c})=>normalize(c[0])===symbol&&Math.abs(c[1]-info.rate*10)<0.0001);
-   if(matches.length!==1)return;
-   currencySelect.value=String(matches[0].i);
-   currencySelect.dispatchEvent(new Event('change'));
-  }catch{}
- }
  function validPayload(p,nonce){
   return p&&p.v===1&&p.state===nonce&&typeof p.revoked==='boolean'&&(p.connected===undefined||typeof p.connected==='boolean')&&Array.isArray(p.teams)&&p.teams.length>0&&p.teams.length<=10&&p.teams.every(t=>
    t&&Number.isSafeInteger(t.id)&&t.id>0&&Number.isSafeInteger(t.arenaId)&&t.arenaId>0&&typeof t.name==='string'&&t.name.length<=200&&
@@ -1722,7 +1710,6 @@ dialog.addEventListener('close',()=>link.focus());el('lang').addEventListener('c
    if(!validPayload(payload,saved.nonce))throw Error('invalid data');
    if(payload.connected!==true)throw Error('connection required');
    teams=payload.teams;revoked=payload.revoked;connected=true;setAccess(true);
-   applyImportedCurrency(payload.currency);
    savedAt=Date.now();showTeams();setStatus(4);persist();
    const chosen=teams.find(t=>String(t.id)===saved.selected&&!t.error)||(teams.length===1&&!teams[0].error?teams[0]:null);
    if(chosen){

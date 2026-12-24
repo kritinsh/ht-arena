@@ -1432,8 +1432,19 @@ function advisorRender(){
  function update(){const n=Number(round.value);target.disabled=n===14;if(n===14)target.value=pos.value;
  const q=fanForecast(fans,Number(league.value),Number(pos.value),Number(target.value),n,Number(mood.value),Number(exp.value),Number(move.value),team&&valid(team.maxLevel,1,99)?team.maxLevel:null);
  for(const o of move.options)o.disabled=!q.allowed.includes(Number(o.value));move.value=q.actual;
- results.replaceChildren();advisorRow(results,w[5],advisorNum(fans));advisorRow(results,t[5],advisorNum(q.end));advisorRow(results,w[6],advisorNum(q.next));advisorRow(results,t[6],advisorNum(q.potential));advisorRow(results,t[7],advisorNum(q.m*100,1)+'%');advisorRow(results,t[8],advisorNum(q.e*100,1)+'%');
- const factors=C[Math.max(0,Number(mood.value)-1)];if(factors){const capacity=f=>factors.reduce((sum,x)=>sum+Math.round(x*f),0);advisorRow(results,w[7],advisorNum(capacity(fans)));advisorRow(results,w[8],advisorNum(capacity(q.next)));}
+ results.replaceChildren();
+ const compactLabels={"lv": ["Prognozes rezultāts", "Fanu skaits nākamajā sezonā", "Ieteicamā stadiona ietilpība", "Pašlaik", "Nākotnē"], "en": ["Forecast result", "Fans next season", "Recommended stadium capacity", "Now", "Future"], "es": ["Resultado de la previsión", "Socios la próxima temporada", "Aforo recomendado", "Actual", "Futuro"], "it": ["Risultato della previsione", "Tifosi nella prossima stagione", "Capienza consigliata", "Attuale", "Futura"], "fr": ["Résultat de la prévision", "Supporters la saison prochaine", "Capacité recommandée", "Actuelle", "Future"], "de": ["Prognoseergebnis", "Fans in der nächsten Saison", "Empfohlene Stadionkapazität", "Aktuell", "Künftig"], "pl": ["Wynik prognozy", "Kibice w następnym sezonie", "Zalecana pojemność stadionu", "Obecnie", "W przyszłości"], "sv": ["Prognosresultat", "Fans nästa säsong", "Rekommenderad arenakapacitet", "Nu", "Framtid"]};const z=compactLabels[lang]||compactLabels.en;
+ results.style.cssText='display:grid;gap:10px;border-top:1px solid currentColor;padding-top:12px;margin-top:6px';
+ const title=advisorNode('strong','',z[0]);results.append(title);
+ const fanBox=advisorNode('div','');fanBox.append(advisorNode('div','advisor-simple-variant',z[1]));
+ const line=advisorNode('div','');line.style.cssText='display:flex;align-items:baseline;gap:10px;flex-wrap:wrap';
+ const total=advisorNode('strong','',advisorNum(q.next));total.style.fontSize='1.65rem';line.append(total);
+ const delta=q.next-fans,sign=delta>0?'+':delta<0?'−':'';
+ const change=advisorNode('strong','',sign+advisorNum(Math.abs(delta))+(fans?' ('+sign+advisorNum(Math.abs(delta)*100/fans,2)+'%)':''));
+ if(delta)change.style.color=delta>0?'#26834f':'#c94b4b';line.append(change);fanBox.append(line);results.append(fanBox);
+ const factors=C[Math.max(0,Number(mood.value)-1)];if(factors){const capacity=f=>factors.reduce((sum,x)=>sum+Math.round(x*f),0);
+ const cap=advisorNode('div','');cap.append(advisorNode('div','advisor-simple-variant',z[2]));const pair=advisorNode('div','');pair.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap';
+ for(const [i,value] of [capacity(fans),capacity(q.next)].entries()){if(i)pair.append(advisorNode('span','','→'));const cell=advisorNode('div','');cell.append(advisorNode('div','advisor-simple-variant',z[3+i]));const num=advisorNode('strong','',advisorNum(value));num.style.fontSize='1.3rem';cell.append(num);pair.append(cell);}cap.append(pair);results.append(cap);}
  results.append(advisorNode('p','advisor-simple-variant',t[9]));}
  [target,move].forEach(s=>s.addEventListener('change',update));update();
 }

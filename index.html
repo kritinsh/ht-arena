@@ -1369,12 +1369,40 @@ function advisorStadium(root,title,current,plan,variant=''){
 const adviceWords={"lv": ["Fanu prognoze", "Plāni nākamajai sezonai", "Paaugstināties līgā", "Palikt pašreizējā līgā", "Pazemināties līgā", "Fani šobrīd", "Prognozētais fanu skaits", "Ieteicamā ietilpība šobrīd", "Ieteicamā ietilpība nākotnē", "Pieņemts nemainīgs fanu noskaņojums; sezonas izmaiņas nav iekļautas.", "Nav fanu modeļa datu."], "en": ["Fan Forecast", "Next season plans", "Promote", "Stay in the league", "Relegate", "Current fans", "Projected fans", "Current recommended capacity", "Future recommended capacity", "Assumes unchanged fan mood; excludes changes during the season.", "Fan model data unavailable."], "es": ["Previsión de socios", "Planes para la próxima temporada", "Ascender", "Permanecer en la liga", "Descender", "Socios actuales", "Socios previstos", "Aforo recomendado actual", "Aforo recomendado futuro", "Supone un ánimo constante; excluye cambios durante la temporada.", "Datos del modelo no disponibles."], "it": ["Previsione tifosi", "Piani per la prossima stagione", "Promozione", "Restare nella serie", "Retrocessione", "Tifosi attuali", "Tifosi previsti", "Capienza consigliata attuale", "Capienza consigliata futura", "Umore invariato; escluse le variazioni durante la stagione.", "Dati del modello non disponibili."], "fr": ["Prévision des supporters", "Plans pour la prochaine saison", "Monter", "Rester dans la division", "Descendre", "Supporters actuels", "Supporters prévus", "Capacité conseillée actuelle", "Capacité conseillée future", "Humeur supposée constante ; hors variations en cours de saison.", "Données du modèle indisponibles."], "de": ["Fanprognose", "Pläne für die nächste Saison", "Aufsteigen", "In der Liga bleiben", "Absteigen", "Aktuelle Fans", "Erwartete Fans", "Aktuell empfohlene Kapazität", "Künftig empfohlene Kapazität", "Konstante Fanstimmung angenommen; Änderungen während der Saison nicht berücksichtigt.", "Keine Fanmodelldaten verfügbar."], "pl": ["Prognoza kibiców", "Plany na następny sezon", "Awans", "Pozostanie w lidze", "Spadek", "Obecni kibice", "Prognozowani kibice", "Obecna zalecana pojemność", "Przyszła zalecana pojemność", "Zakłada stały nastrój; nie uwzględnia zmian w trakcie sezonu.", "Brak danych modelu."], "sv": ["Supporterprognos", "Planer för nästa säsong", "Gå upp", "Stanna i serien", "Åka ner", "Nuvarande supportrar", "Prognostiserade supportrar", "Rekommenderad kapacitet nu", "Rekommenderad framtida kapacitet", "Oförändrat supporterhumör antas; ändringar under säsongen ingår inte.", "Supportermodellens data saknas."]};
 const forecastLabels={"lv": ["Līgas līmenis", "Pašreizējā vieta", "Plānotā gala vieta", "Aizvadītās kārtas", "Sezonas cerības", "Fani sezonas beigās", "Līdzsvara punkts", "Noskaņojuma korekcija", "Cerību korekcija", "Eksperimentāla prognoze; ietilpība pie nemainīga noskaņojuma.", "Fanu noskaņojums"], "en": ["Division level", "Current position", "Expected final position", "Rounds played", "Season expectations", "Fans at season end", "Equilibrium point", "Mood adjustment", "Expectation adjustment", "Experimental forecast; capacity assumes unchanged mood.", "Fan mood"], "es": ["Nivel de liga", "Posición actual", "Posición final prevista", "Jornadas jugadas", "Expectativas de temporada", "Socios al final de temporada", "Punto de equilibrio", "Ajuste de ánimo", "Ajuste de expectativas", "Previsión experimental; aforo con ánimo constante.", "Ánimo"], "it": ["Livello serie", "Posizione attuale", "Posizione finale prevista", "Turni giocati", "Aspettative stagionali", "Tifosi a fine stagione", "Punto di equilibrio", "Correzione umore", "Correzione aspettative", "Previsione sperimentale; capienza a umore invariato.", "Umore"], "fr": ["Niveau de division", "Position actuelle", "Position finale prévue", "Journées jouées", "Attentes de saison", "Supporters en fin de saison", "Point d’équilibre", "Correction humeur", "Correction attentes", "Prévision expérimentale ; capacité à humeur constante.", "Humeur"], "de": ["Liganiveau", "Aktueller Platz", "Erwarteter Endplatz", "Gespielte Runden", "Saisonerwartungen", "Fans am Saisonende", "Gleichgewichtspunkt", "Stimmungskorrektur", "Erwartungskorrektur", "Experimentelle Prognose; Kapazität bei gleicher Stimmung.", "Fanstimmung"], "pl": ["Poziom ligi", "Obecne miejsce", "Przewidywane miejsce", "Rozegrane kolejki", "Oczekiwania sezonowe", "Kibice na koniec sezonu", "Punkt równowagi", "Korekta nastroju", "Korekta oczekiwań", "Prognoza eksperymentalna; pojemność przy stałym nastroju.", "Nastrój"], "sv": ["Serienivå", "Nuvarande placering", "Förväntad slutplacering", "Spelade omgångar", "Säsongsförväntningar", "Supportrar vid säsongsslut", "Jämviktspunkt", "Humörjustering", "Förväntansjustering", "Experimentell prognos; kapacitet vid oförändrat humör.", "Supporterhumör"]};
 const forecastExpect={"lv": ["Mēs neesam šīs līgas cienīgi", "Katra diena šajā līgā ir kā bonuss", "Mums būs smagi jācīnās, lai paliktu", "Būtu jauki pabeigt sezonu tabulas vidū", "Mums jābūt četriniekā!", "Jācenšas iegūt titulu!", "Mums šosezon jāuzvar!", "Mēs esam daudz labāki par šo līgu!"], "en": ["We are not worthy of this division", "Every day in this division is a bonus", "We will have to fight to stay up", "A mid table finish is nice", "We belong in the top 4", "Aim for the title!", "We have to win this season", "We are so much better than this division!"]};
+// Conservative rank feasibility: ties may favour either side; timeout never excludes a rank.
+function forecastRanks(team){
+ const d=team?.rankData;if(!d||!Array.isArray(d.table)||!Array.isArray(d.games)||d.table.length!==8)return null;
+ const ids=d.table.map(x=>x.id), me=ids.indexOf(team.id), pts=d.table.map(x=>x.points), games=d.games.map(g=>g.map(id=>ids.indexOf(id)));
+ if(me<0||new Set(ids).size!==8||pts.some(x=>!Number.isInteger(x)||x<0)||games.some(g=>g.length!==2||g.some(i=>i<0)||g[0]===g[1])||games.length!==4*(14-team.rounds)||ids.some((_,i)=>games.filter(g=>g.includes(i)).length!==14-team.rounds))return null;
+ if(team.rounds===14)return [team.position];
+ const others=ids.map((_,i)=>i).filter(i=>i!==me), rest=games.filter(g=>!g.includes(me));
+ let budget=150000;
+ function feasible(mask,best){
+  const chosen=new Set(others.filter((_,i)=>mask&(1<<i))), a=pts.slice();
+  for(const g of games)if(g.includes(me))a[best?me:g.find(i=>i!==me)]+=3;
+  const limit=a[me], internal=[];
+  for(const [i,j] of rest){if(chosen.has(i)&&chosen.has(j))internal.push([i,j]);else if(chosen.has(i)||chosen.has(j)){const c=chosen.has(i)?i:j;if(!best)a[c]+=3;}}
+  const left=Array(8).fill(0);for(const g of internal)for(const i of g)left[i]++;
+  const memo=new Set();
+  function dfs(k){if(--budget<0)return null;for(const i of chosen)if(best?a[i]>limit:a[i]+3*left[i]<limit)return false;
+   if(k===internal.length)return true;
+   if([...chosen].every(i=>best?a[i]+3*left[i]<=limit:a[i]>=limit))return true;
+   const key=k+':'+a.join(',');if(memo.has(key))return false;
+   const [i,j]=internal[k];left[i]--;left[j]--;
+   for(const [x,y] of [[1,1],[3,0],[0,3]]){a[i]+=x;a[j]+=y;const r=dfs(k+1);a[i]-=x;a[j]-=y;if(r!==false){left[i]++;left[j]++;return r;}}
+   left[i]++;left[j]++;memo.add(key);return false;
+  }return dfs(0);
+ }
+ function maxSubset(best){for(let n=7;n>=0;n--)for(let mask=0;mask<128;mask++){if(others.filter((_,i)=>mask&(1<<i)).length!==n)continue;const r=feasible(mask,best);if(r===null)return 7;if(r)return n;}return 7;}
+ const lo=8-maxSubset(true),hi=1+maxSubset(false);return Array.from({length:hi-lo+1},(_,i)=>lo+i);
+}
 function fanForecast(f,l,pos,target,round,mood,expect,move,maxLevel=null){
  const bases=[3400,3100,2700,2400,2100,1800,1500,1200,1000], factors=[1.2,1.15,1.1,1,.95,.9,.85,.8], ranges=[[7,8],[6,8],[5,6],[4,5],[1,4],[1,2],[1,1],[1,1]];
  const p=round===14?pos:target, r=ranges[expect];
- const m=mood<=1?-.05:mood<=3?-.03:mood<=5?-.01:mood<=7?0:mood<=9?.03:.05;
+ const adjustedMood=Math.max(0,Math.min(11,mood+(round===0?0:(pos-p)*.75)));
+ const m=adjustedMood<=1?-.05:adjustedMood<=3?-.03:adjustedMood<=5?-.01:adjustedMood<=7?0:adjustedMood<=9?.03:.05;
  const e=p<r[0]?Math.min(.05,(r[0]-p)*.025):p>r[1]?-Math.min(.05,(p-r[1])*.025):0;
- const base=bases[l-1]*(round===0?factors[p-1]:(factors[pos-1]+factors[p-1])/2), potential=Math.round(base*(1+m+e));
+ const base=bases[l-1]*(round===0?factors[p-1]:factors[pos-1]*.25+factors[p-1]*.75), potential=Math.round(base*(1+m+e));
  const end=Math.max(0,Math.round(potential+(f-potential)*Math.pow(.985,14-round)));
  const allowed=p===1&&l!==1?[0,.1]:maxLevel===l?[0]:p>=7?[-.1]:p>=5?[0,-.1]:[0];
  const actual=allowed.includes(move)?move:allowed[0];return {potential,end,next:Math.round(end*(1+actual)),allowed,actual,m,e};
@@ -1396,6 +1424,9 @@ function advisorRender(){
  const plan=advisorSection(root,labels[1]);
  function field(label,values,initial){const wrap=advisorNode('label','');wrap.style.cssText='display:grid;gap:4px;min-width:0';wrap.append(advisorNode('span','',label));const s=advisorNode('select','');s.style.cssText='width:100%;min-width:0';values.forEach(([v,text])=>{const o=advisorNode('option','',text);o.value=v;s.append(o)});s.value=initial;wrap.append(s);plan.append(wrap);return s;}
  const target=field(t[2],Array.from({length:8},(_,i)=>[i+1,String(i+1)]),team.position);
+ const possible=forecastRanks(team);if(possible){for(const o of target.options)o.disabled=!possible.includes(Number(o.value));if(!possible.includes(Number(target.value)))target.value=possible[0];}
+ const rankNote={lv:'Matemātiski iespējamās vietas',en:'Mathematically possible positions',es:'Posiciones matemáticamente posibles',it:'Posizioni matematicamente possibili',fr:'Places mathématiquement possibles',de:'Mathematisch mögliche Plätze',pl:'Matematycznie możliwe miejsca',sv:'Matematiskt möjliga placeringar'};
+ if(possible)advisorRow(plan,rankNote[lang]||rankNote.en,possible.join('–'));else plan.append(advisorNode('p','advisor-simple-variant',lang==='lv'?'Kalendāra dati nav pieejami; vietas nav ierobežotas.':'Fixture data unavailable; positions unrestricted.'));
  const move=field(w[1],[[.1,w[2]+' (+10%)'],[0,w[3]+' (0%)'],[-.1,w[4]+' (−10%)']],0);
  const results=advisorNode('div','');plan.append(results);
  function update(){const n=Number(round.value);target.disabled=n===14;if(n===14)target.value=pos.value;

@@ -1423,7 +1423,19 @@ function forecastProbabilities(team,possible){
  const tie=p.map(()=>random());const rank=1+p.filter((v,i)=>i!==me&&(v>p[me]||(v===p[me]&&tie[i]>tie[me]))).length;counts[rank-1]++;}
  return counts.map(x=>x/100);
 }
-function fanForecast(f,l,pos,target,round,mood,expect,move,maxLevel=null){
+function leagueMoveOptions(p,l,maxLevel,rules){
+ const keys=['sharedPromotion','directPromotion','qualificationPromotion','directDemotion','qualificationDemotion'];
+ const valid=rules&&rules.leagueLevel===l&&Number.isInteger(rules.maxLevel)&&rules.maxLevel>=l&&(maxLevel===null||maxLevel===rules.maxLevel)&&keys.every(k=>Number.isInteger(rules[k])&&rules[k]>=0&&rules[k]<=8);
+ if(!valid)return [0,...(l!==1?[.1]:[]),...(maxLevel!==l?[-.1]:[])];
+ // Shared slots may overlap direct/qualification slots; use a conservative union.
+ const up=Math.min(8,Math.max(rules.sharedPromotion,rules.directPromotion+rules.qualificationPromotion));
+ const down=Math.min(8,rules.directDemotion+rules.qualificationDemotion);
+ const canUp=l>1&&p<=up, canDown=l<rules.maxLevel&&p>8-down;
+ const forcedDown=canDown&&p>8-rules.directDemotion;
+ const forcedUp=canUp&&p<=rules.directPromotion&&rules.sharedPromotion===0;
+ return [...(!forcedDown&&!forcedUp?[0]:[]),...(canUp?[.1]:[]),...(canDown?[-.1]:[])];
+}
+function fanForecast(f,l,pos,target,round,mood,expect,move,maxLevel=null,rules=null){
  const bases=[3400,3100,2700,2400,2100,1800,1500,1200,1000], factors=[1.2,1.15,1.1,1,.95,.9,.85,.8], ranges=[[7,8],[6,8],[5,6],[4,5],[1,4],[1,2],[1,1],[1,1]];
  const p=round===14?pos:target, r=ranges[expect];
  const adjustedMood=Math.max(0,Math.min(11,mood+(round===0?0:(pos-p)*.75)));
@@ -1431,7 +1443,7 @@ function fanForecast(f,l,pos,target,round,mood,expect,move,maxLevel=null){
  const e=p<r[0]?Math.min(.05,(r[0]-p)*.025):p>r[1]?-Math.min(.05,(p-r[1])*.025):0;
  const base=bases[l-1]*(round===0?factors[p-1]:factors[pos-1]*.25+factors[p-1]*.75), potential=Math.round(base*(1+m+e));
  const end=Math.max(0,Math.round(potential+(f-potential)*Math.pow(.985,14-round)));
- const allowed=p===1&&l!==1?[0,.1]:maxLevel===l?[0]:p>=7?[-.1]:p>=5?[0,-.1]:[0];
+ const allowed=leagueMoveOptions(p,l,maxLevel,rules);
  const actual=allowed.includes(move)?move:allowed[0];return {potential,end,next:Math.round(end*(1+actual)),allowed,actual,m,e};
 }
 let forecastTeam=null;
@@ -1477,7 +1489,7 @@ function advisorRender(){
  function update(){const n=Number(round.value);target.disabled=n===14;if(n===14)target.value=pos.value;
  results.replaceChildren();results.style.cssText='';move.disabled=target.value==='';
  if(move.disabled)move.value='';
- const q=move.disabled?null:fanForecast(fans,Number(league.value),Number(pos.value),Number(target.value),n,Number(mood.value),Number(exp.value),Number(move.value),team&&valid(team.maxLevel,1,99)?team.maxLevel:null);
+ const q=move.disabled?null:fanForecast(fans,Number(league.value),Number(pos.value),Number(target.value),n,Number(mood.value),Number(exp.value),Number(move.value),team&&valid(team.maxLevel,1,99)?team.maxLevel:null,team?.leagueRules);
  for(const o of move.options)o.disabled=o.value!==''&&(!q||!q.allowed.includes(Number(o.value)));
  if(q&&!q.allowed.includes(Number(move.value)))move.value='';
  const ready=!!q&&move.value!=='';
@@ -1500,33 +1512,7 @@ function advisorRender(){
  const capacityAdviceLabels={"lv": ["Esošā stadiona ietilpība", "Pašreizējā ietilpība ir pietiekama arī nākamajai sezonai. Prognozētā rezerve: {0} vietas.", "Pašlaik ietilpība ir pietiekama, bet nākamajai sezonai ieteicamas vēl {0} vietas.", "Jau pašlaik trūkst {0} vietu līdz ieteiktajai ietilpībai.", "Prognozētais iztrūkums nākamajā sezonā: {0} vietas.", "Prognozētā rezerve nākamajā sezonā: {0} vietas."], "en": ["Existing stadium capacity", "Current capacity is sufficient for next season. Projected spare capacity: {0} seats.", "Capacity is sufficient now, but {0} additional seats are recommended for next season.", "Current capacity is already {0} seats below the recommendation.", "Projected shortage next season: {0} seats.", "Projected spare capacity next season: {0} seats."], "es": ["Aforo actual del estadio", "El aforo es suficiente para la próxima temporada. Reserva prevista: {0} plazas.", "El aforo es suficiente ahora, pero se recomiendan {0} plazas más para la próxima temporada.", "Ya faltan {0} plazas respecto a la recomendación.", "Déficit previsto: {0} plazas.", "Reserva prevista: {0} plazas."], "it": ["Capienza attuale dello stadio", "La capienza è sufficiente anche per la prossima stagione. Riserva prevista: {0} posti.", "La capienza è sufficiente ora, ma si consigliano {0} posti in più per la prossima stagione.", "Mancano già {0} posti rispetto alla capienza consigliata.", "Carenza prevista: {0} posti.", "Riserva prevista: {0} posti."], "fr": ["Capacité actuelle du stade", "La capacité suffit pour la prochaine saison. Réserve prévue : {0} places.", "La capacité suffit actuellement, mais {0} places supplémentaires sont conseillées pour la prochaine saison.", "Il manque déjà {0} places par rapport à la recommandation.", "Déficit prévu : {0} places.", "Réserve prévue : {0} places."], "de": ["Bestehende Stadionkapazität", "Die Kapazität reicht auch nächste Saison. Erwartete Reserve: {0} Plätze.", "Aktuell reicht die Kapazität, für nächste Saison werden {0} weitere Plätze empfohlen.", "Aktuell fehlen bereits {0} Plätze zur Empfehlung.", "Erwartetes Defizit: {0} Plätze.", "Erwartete Reserve: {0} Plätze."], "pl": ["Obecna pojemność stadionu", "Pojemność wystarczy także na następny sezon. Prognozowana rezerwa: {0} miejsc.", "Obecna pojemność wystarcza, ale na następny sezon zaleca się dodatkowe {0} miejsc.", "Już teraz brakuje {0} miejsc do zalecanej pojemności.", "Prognozowany niedobór: {0} miejsc.", "Prognozowana rezerwa: {0} miejsc."], "sv": ["Nuvarande arenakapacitet", "Kapaciteten räcker även nästa säsong. Prognostiserad reserv: {0} platser.", "Kapaciteten räcker nu, men {0} extra platser rekommenderas nästa säsong.", "Redan nu saknas {0} platser jämfört med rekommendationen.", "Prognostiserat underskott: {0} platser.", "Prognostiserad reserv: {0} platser."]};const ca=capacityAdviceLabels[lang]||capacityAdviceLabels.en;
  const actual=Array.isArray(team.seats)&&team.seats.length===4&&team.seats.every(v=>Number.isSafeInteger(v)&&v>=0)?team.seats.reduce((a,b)=>a+b,0):null;
  advisorRow(results,ca[0],actual!==null?advisorNum(actual):'—');
- const buildLabels={"lv": ["Ietilpība pēc plānotās pārbūves", "Izvēlētais būvniecības režīms", "Pēc plānotās pārbūves: ", "Pēc pārbūves izvērtē papildu vietas nākamajai sezonai:", "Balansēta būvniecība", "Būvniecības ilgums", "Budžets", "Vēlamā ietilpība"], "en": ["Capacity after planned construction", "Selected construction mode", "After planned construction: ", "After construction, consider additional seats for next season:", "Balanced construction", "Construction duration", "Budget", "Target capacity"], "es": ["Aforo tras la obra prevista", "Modo de construcción", "Tras la obra prevista: ", "Tras la obra, valorar plazas adicionales:", "Construcción equilibrada", "Duración", "Presupuesto", "Aforo objetivo"], "it": ["Capienza dopo i lavori previsti", "Modalità di costruzione", "Dopo i lavori previsti: ", "Dopo i lavori, valuta posti aggiuntivi:", "Costruzione bilanciata", "Durata", "Budget", "Capienza obiettivo"], "fr": ["Capacité après travaux prévus", "Mode de construction", "Après les travaux prévus : ", "Après travaux, envisagez des places supplémentaires :", "Construction équilibrée", "Durée", "Budget", "Capacité cible"], "de": ["Kapazität nach geplantem Ausbau", "Baumodus", "Nach geplantem Ausbau: ", "Nach Ausbau zusätzliche Plätze prüfen:", "Ausgewogener Ausbau", "Bauzeit", "Budget", "Zielkapazität"], "pl": ["Pojemność po planowanej rozbudowie", "Tryb budowy", "Po planowanej rozbudowie: ", "Po rozbudowie rozważ dodatkowe miejsca:", "Budowa zrównoważona", "Czas budowy", "Budżet", "Pojemność docelowa"], "sv": ["Kapacitet efter planerad utbyggnad", "Byggläge", "Efter planerad utbyggnad: ", "Efter utbyggnad, överväg extra platser:", "Balanserat bygge", "Byggtid", "Budget", "Målkapacitet"]};const bl=buildLabels[lang]||buildLabels.en;
- const bd=advisorData, bp=bd&&(bd.rounded&&bd.roundedPlan?bd.roundedPlan:bd.exact);
- const planned=bp&&Array.isArray(bd.current)&&bd.current.length===4&&Array.isArray(bp.delta)&&bp.delta.length===4?advisorStats(bd.current,bp):null;
- if(planned){
- const modeIndex={classic:4,time:5,budget:6,capacity:7}[bd.mode]??4;
- advisorRow(results,bl[1],bl[modeIndex]+' · '+$(bd.rounded?'buildRoundedLabel':'buildExactLabel').textContent);
- advisorRow(results,bl[0],advisorNum(planned.total));
- }
- const comparison=planned?planned.total:actual;
-
- if(ready&&actual!==null&&actual>0&&Number(mood.value)>0){const nowGap=capacity(fans)-comparison,futureGap=capacity(next)-comparison;const msg=(i,n)=>ca[i].replace('{0}',advisorNum(Math.abs(n)));let kind='';let message;if(nowGap>0){kind='error';message=msg(3,nowGap)+' '+msg(futureGap>0?4:5,futureGap);}else if(futureGap>0){kind='warn';message=msg(2,futureGap);}else{message=msg(1,futureGap);}if(planned){message=bl[2]+msg(futureGap>0?4:5,futureGap);if(nowGap>0)message=bl[2]+msg(3,nowGap)+' '+msg(futureGap>0?4:5,futureGap);}const notice=advisorNode('div','forecast-capacity-notice '+kind,message);notice.setAttribute('role','status');results.append(notice);}
-
- if(ready&&actual!==null&&actual>0&&Number(mood.value)>0){
- const sectorLabels={"lv": "Pēc optimālā sektoru sadalījuma nākamajai sezonai ieteicams izvērtēt papildu vietas:", "en": "Based on the ideal sector mix, consider additional seats for next season:", "es": "Según la distribución ideal, conviene valorar plazas adicionales para la próxima temporada:", "it": "In base alla ripartizione ideale, valuta posti aggiuntivi per la prossima stagione:", "fr": "Selon la répartition idéale, envisagez des places supplémentaires pour la prochaine saison :", "de": "Gemäß der idealen Verteilung sind für nächste Saison zusätzliche Plätze zu prüfen:", "pl": "Według optymalnych proporcji warto rozważyć dodatkowe miejsca na następny sezon:", "sv": "Enligt den optimala fördelningen bör extra platser övervägas inför nästa säsong:"};
- const targetCapacity=capacity(next);
- const shares=[585,230,160,25];
- const ideal=shares.map(s=>Math.floor(targetCapacity*s/1000));
- const order=shares.map((s,i)=>i).sort((a,b)=>(targetCapacity*shares[b]%1000)-(targetCapacity*shares[a]%1000)||a-b);
- const remaining=targetCapacity-ideal.reduce((a,b)=>a+b,0);
- for(let i=0;i<remaining;i++)ideal[order[i]]++;
- const deficits=ideal.map((n,i)=>Math.max(0,n-(planned?planned.final[i]:team.seats[i])));
- if(deficits.some(Boolean)){
- const details=deficits.map((n,i)=>n?D[lang].names[i]+': +'+advisorNum(n):'').filter(Boolean).join(' · ');
- const notice=advisorNode('div','forecast-capacity-notice warn',(planned?bl[3]:(sectorLabels[lang]||sectorLabels.en))+' '+details+'.');
- notice.setAttribute('role','status');results.append(notice);
- }
- }
+ if(ready&&actual!==null&&actual>0&&Number(mood.value)>0){const nowGap=capacity(fans)-actual,futureGap=capacity(next)-actual;const msg=(i,n)=>ca[i].replace('{0}',advisorNum(Math.abs(n)));let kind='';let message;if(nowGap>0){kind='error';message=msg(3,nowGap)+' '+msg(futureGap>0?4:5,futureGap);}else if(futureGap>0){kind='warn';message=msg(2,futureGap);}else{message=msg(1,futureGap);}const notice=advisorNode('div','forecast-capacity-notice '+kind,message);notice.setAttribute('role','status');results.append(notice);}
 }
  results.append(advisorNode('p','advisor-simple-variant',t[9]));}
  target.addEventListener('change',update);move.addEventListener('change',update);update();

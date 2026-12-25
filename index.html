@@ -1349,6 +1349,9 @@ function roundedSeatNotice(current,plan,rounded,language){
  return sectorFailed?(totalFailed?bothText:sectorText):(totalFailed?totalText:'');
 }
 const SMART_ADVICE_ENABLED = false;
+let developerAccess=false;
+let developerSample=null;
+const adviceAvailable=()=>SMART_ADVICE_ENABLED||developerAccess;
 // Smart Arena Advisor: read-only analysis of the calculator's actual plans.
 const advisorWords={"lv": ["Analīze", "Aizvērt", "Pašreizējais stadions", "Stadions pēc pārbūves", "Būvniecības režīms", "Ietilpība", "Balanss", "Ieņēmumi izpārdotā spēlē", "Būvniecības izmaksas", "Būvniecības ilgums", "Pievienotās vietas", "Izvēlētais režīms", "Budžets", "Budžeta atlikums", "Izvēlētais termiņš", "Izvēlētā ietilpība", "Fanu modeļa ieteiktā ietilpība", "Balansēta būvniecība", "Budžeta būvniecība", "Būvēt pa dienām", "Ietilpības izvēle"], "en": ["Analysis", "Close", "Current stadium", "Stadium after construction", "Construction mode", "Capacity", "Balance", "Sold-out match income", "Construction cost", "Construction duration", "Added seats", "Selected mode", "Budget", "Budget remaining", "Selected time limit", "Selected capacity", "Fan-model recommended capacity", "Balanced construction", "Budget construction", "Build by days", "Capacity selection"], "es": ["Análisis", "Cerrar", "Estadio actual", "Estadio tras las obras", "Modo de construcción", "Aforo", "Equilibrio", "Ingresos con aforo completo", "Coste de construcción", "Duración de las obras", "Localidades añadidas", "Modo elegido", "Presupuesto", "Presupuesto restante", "Plazo elegido", "Aforo elegido", "Aforo recomendado según socios", "Construcción equilibrada", "Construcción por presupuesto", "Construir por días", "Selección de aforo"], "it": ["Analisi", "Chiudi", "Stadio attuale", "Stadio dopo i lavori", "Modalità di costruzione", "Capienza", "Equilibrio", "Incassi a stadio esaurito", "Costo dei lavori", "Durata dei lavori", "Posti aggiunti", "Modalità scelta", "Budget", "Budget residuo", "Termine scelto", "Capienza scelta", "Capienza consigliata dal modello tifosi", "Costruzione bilanciata", "Costruzione a budget", "Costruzione per giorni", "Scelta della capienza"], "fr": ["Analyse", "Fermer", "Stade actuel", "Stade après travaux", "Mode de construction", "Capacité", "Équilibre", "Recettes à guichets fermés", "Coût des travaux", "Durée des travaux", "Places ajoutées", "Mode choisi", "Budget", "Budget restant", "Délai choisi", "Capacité choisie", "Capacité conseillée selon les supporters", "Construction équilibrée", "Construction selon le budget", "Construction par jours", "Choix de capacité"], "de": ["Analyse", "Schließen", "Aktuelles Stadion", "Stadion nach dem Ausbau", "Baumodus", "Kapazität", "Balance", "Einnahmen bei Ausverkauf", "Baukosten", "Bauzeit", "Zusätzliche Plätze", "Gewählter Modus", "Budget", "Restbudget", "Gewählte Frist", "Gewählte Kapazität", "Vom Fanmodell empfohlene Kapazität", "Ausgewogener Ausbau", "Ausbau nach Budget", "Ausbau nach Tagen", "Kapazitätswahl"], "pl": ["Analiza", "Zamknij", "Obecny stadion", "Stadion po rozbudowie", "Tryb budowy", "Pojemność", "Równowaga", "Przychody przy pełnym stadionie", "Koszt budowy", "Czas budowy", "Dodane miejsca", "Wybrany tryb", "Budżet", "Pozostały budżet", "Wybrany termin", "Wybrana pojemność", "Pojemność zalecana przez model kibiców", "Zrównoważona rozbudowa", "Rozbudowa według budżetu", "Budowa według dni", "Wybór pojemności"], "sv": ["Analys", "Stäng", "Nuvarande arena", "Arena efter utbyggnad", "Byggläge", "Kapacitet", "Balans", "Intäkter vid utsåld match", "Byggkostnad", "Byggtid", "Tillagda platser", "Valt läge", "Budget", "Återstående budget", "Vald tidsgräns", "Vald kapacitet", "Supportermodellens rekommenderade kapacitet", "Balanserad utbyggnad", "Utbyggnad efter budget", "Bygg efter dagar", "Val av kapacitet"]};
 const advisorText=i=>(advisorWords[lang]||advisorWords.en)[i];
@@ -1361,7 +1364,7 @@ function advisorStats(current,plan){const final=current.map((n,i)=>n+(plan?.delt
 function advisorUpdate(data){
  advisorData=data;
  $('advisorBalanceNotice').hidden=true;$('advisorBalanceNotice').textContent='';
- const button=$('advisorOpen');button.disabled=!SMART_ADVICE_ENABLED||!data;button.querySelector('span').textContent='Smart Advice';button.querySelector('.advisor-chevron').textContent=SMART_ADVICE_ENABLED?'↗':'🔒';$('advisorComingSoon').hidden=SMART_ADVICE_ENABLED;
+ const button=$('advisorOpen');button.disabled=!adviceAvailable()||!data;button.querySelector('span').textContent='Smart Advice';button.querySelector('.advisor-chevron').textContent=adviceAvailable()?'↗':'🔒';$('advisorComingSoon').hidden=adviceAvailable();
  $('advisorClose').setAttribute('aria-label',advisorText(1));$('advisorClose').title=advisorText(1);
  if(!data&&$('advisorDialog').open)$('advisorDialog').close();
 }
@@ -1452,12 +1455,12 @@ function fanForecast(f,l,pos,target,round,mood,expect,move,maxLevel=null,rules=n
 }
 let forecastTeam=null;
 function advisorRender(){
- if(!SMART_ADVICE_ENABLED)return;
+ if(!adviceAvailable())return;
  let root=$('advisorBody');const w=adviceWords[lang]||adviceWords.en,t=forecastLabels[lang]||forecastLabels.en;
  const labels={"lv": ["Pašreizējie komandas dati", "Sezonas prognoze", "Trūkst CHPP datu. Atjauno komandas datus.", "Demonstrācijas dati"], "en": ["Current team data", "Season forecast", "CHPP data missing. Refresh team data.", "Demo data"], "es": ["Datos actuales", "Previsión de temporada", "Faltan datos CHPP. Actualiza los datos.", "Datos de demostración"], "it": ["Dati attuali", "Previsione stagionale", "Dati CHPP mancanti. Aggiorna i dati.", "Dati dimostrativi"], "fr": ["Données actuelles", "Prévision de saison", "Données CHPP manquantes. Actualisez les données.", "Données de démonstration"], "de": ["Aktuelle Teamdaten", "Saisonprognose", "CHPP-Daten fehlen. Teamdaten aktualisieren.", "Demodaten"], "pl": ["Aktualne dane", "Prognoza sezonu", "Brak danych CHPP. Odśwież dane.", "Dane demonstracyjne"], "sv": ["Aktuella lagdata", "Säsongsprognos", "CHPP-data saknas. Uppdatera lagdata.", "Demodata"]}[lang]||{"lv": ["Pašreizējie komandas dati", "Sezonas prognoze", "Trūkst CHPP datu. Atjauno komandas datus.", "Demonstrācijas dati"], "en": ["Current team data", "Season forecast", "CHPP data missing. Refresh team data.", "Demo data"], "es": ["Datos actuales", "Previsión de temporada", "Faltan datos CHPP. Actualiza los datos.", "Datos de demostración"], "it": ["Dati attuali", "Previsione stagionale", "Dati CHPP mancanti. Aggiorna i dati.", "Dati dimostrativi"], "fr": ["Données actuelles", "Prévision de saison", "Données CHPP manquantes. Actualisez les données.", "Données de démonstration"], "de": ["Aktuelle Teamdaten", "Saisonprognose", "CHPP-Daten fehlen. Teamdaten aktualisieren.", "Demodaten"], "pl": ["Aktualne dane", "Prognoza sezonu", "Brak danych CHPP. Odśwież dane.", "Dane demonstracyjne"], "sv": ["Aktuella lagdata", "Säsongsprognos", "CHPP-data saknas. Uppdatera lagdata.", "Demodata"]}.en;
- root.replaceChildren();$('advisorSubtitle').textContent=forecastTeam?.name || '';
- const team=forecastTeam; const valid=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
- const sec=advisorSection(root,labels[0]+' · '+'CHPP');
+ root.replaceChildren();$('advisorSubtitle').textContent=(developerAccess&&!SMART_ADVICE_ENABLED?developerSample?.name:forecastTeam?.name) || '';
+ const team=developerAccess&&!SMART_ADVICE_ENABLED?developerSample:forecastTeam; const valid=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
+ const sec=advisorSection(root,labels[0]+' · '+(developerAccess&&!SMART_ADVICE_ENABLED?'Developer / manual':'CHPP'));
  const rank=['7–8','6–8','5–6','4–5','1–4','1–2','1','1'];
  const expectation=i=>i+' — '+((forecastExpect[lang]||[])[i]||rank[i]);
  const roman=['I','II','III','IV','V','VI','VII','VIII','IX'];
@@ -1523,7 +1526,7 @@ function advisorRender(){
  target.addEventListener('change',update);move.addEventListener('change',update);update();
 }
 function initAdvisor(){
- $('advisorOpen').addEventListener('click',()=>{if(!SMART_ADVICE_ENABLED||!advisorData)return;advisorRender();$('advisorDialog').showModal();});
+ $('advisorOpen').addEventListener('click',()=>{if(!adviceAvailable()||!advisorData)return;if(developerAccess&&!SMART_ADVICE_ENABLED){const base=developerSample||{name:'Demo',id:1,members:Number($('fans').value)||2000,leagueLevel:5,position:3,rounds:6,mood:8,expectation:4,maxLevel:5,seats:[7500,3000,2100,400]};const raw=prompt('Developer — manual forecast data (JSON). Optional: rankData, leagueRules.',JSON.stringify(base));if(raw===null)return;try{const d=JSON.parse(raw);if(!d||typeof d!=='object'||Array.isArray(d))throw Error();for(const [k,min,max] of [['members',1,999999],['leagueLevel',1,9],['position',1,8],['rounds',0,14],['mood',1,11],['expectation',0,7]])if(!Number.isInteger(d[k])||d[k]<min||d[k]>max)throw Error();developerSample=d;}catch{alert('Invalid manual forecast data');return;}}advisorRender();$('advisorDialog').showModal();});
  $('advisorClose').addEventListener('click',()=>$('advisorDialog').close());
  $('advisorDialog').addEventListener('click',e=>{if(e.target===$('advisorDialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 }
@@ -1742,7 +1745,7 @@ dialog.addEventListener('close',()=>link.focus());el('lang').addEventListener('c
  let teams=[],revoked=true,message=null,messageArg='',manual=false,savedAt=0,storageFailed=false,restoring=false,appliedId='',connected=false;
  const forget=el('chppForget'),gate=el('chppGate'),gateConnect=el('chppGateConnect'),main=el('arenaMainPanel');
  let authorized=false,checking=false;
- function setAccess(value){authorized=value;main.inert=!value;gate.hidden=value;connect.hidden=!value;forget.hidden=!value||!teams.length;document.documentElement.classList.toggle('chpp-locked',!value);}
+ function setAccess(value){if(!value){developerAccess=false;developerSample=null;if($('advisorDialog').open)$('advisorDialog').close();advisorUpdate(advisorData);}authorized=value;main.inert=!value;gate.hidden=value;connect.hidden=!value;forget.hidden=!value||!teams.length;document.documentElement.classList.toggle('chpp-locked',!value);}
  setAccess(false);
  function setStatus(i,arg=''){message=i;messageArg=arg;render();}
  function render(){
@@ -1878,7 +1881,7 @@ dialog.addEventListener('close',()=>link.focus());el('lang').addEventListener('c
    const payload=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,c=>c.charCodeAt(0))));
    if(!validPayload(payload,saved.nonce))throw Error('invalid data');
    if(payload.connected!==true)throw Error('connection required');
-   teams=stripForecastData(payload.teams);revoked=payload.revoked;connected=true;setAccess(true);
+   developerAccess=payload.developer===true;teams=stripForecastData(payload.teams);revoked=payload.revoked;connected=true;setAccess(true);
    savedAt=Date.now();showTeams();setStatus(4);
    const chosen=teams.find(t=>String(t.id)===saved.selected&&!t.error)||(teams.length===1&&!teams[0].error?teams[0]:null);
    if(chosen){

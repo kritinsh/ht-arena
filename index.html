@@ -1846,7 +1846,7 @@ dialog.addEventListener('close',()=>link.focus());el('lang').addEventListener('c
  function manualOverrides(){const t=teams.find(t=>String(t.id)===appliedId);if(!t||t.error)return {};const actual={fans:t.members>=1&&t.members<=9999?String(t.members):'',mood:t.mood>=1&&t.mood<=11?String(t.mood-1):'missing',...Object.fromEntries(t.seats.map((n,i)=>['cur'+i,String(n)]))};return Object.fromEntries(Object.entries(actual).filter(([id,v])=>el(id).value.replace(/ /g,'')!==v).map(([id])=>[id,el(id).value]));}
 
  apply.addEventListener('click',()=>{if(select.value&&connected)beginConnection(false,'sync');else applySelected();});
- window.chppCalculate=()=>{if(checking)return;if(!connected||!appliedId){runCalculation(true);return;}if(!validateFields(true))return;beginConnection(false,'calculate',manualOverrides());};
+ window.chppCalculate=()=>{runCalculation(true);};
  select.addEventListener('change',()=>{
   const chosen=teams.find(t=>String(t.id)===select.value&&!t.error);
   if(!chosen){apply.disabled=true;return;}

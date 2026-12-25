@@ -1467,7 +1467,7 @@ function developerLoad(t){
  if(!developerAccess||SMART_ADVICE_ENABLED)return {};
  try{const s=JSON.parse(localStorage.getItem(developerCalendarKey(t.id))||'null');if(s&&s.id===t.id&&s.leagueLevel===t.leagueLevel&&typeof s.scheduleText==='string'&&s.rankData&&Array.isArray(s.rankData.table)&&s.rankData.table.length===8&&Array.isArray(s.rankData.games)&&Array.isArray(s.rankData.played)&&s.rankData.games.length+s.rankData.played.length===56&&Number.isInteger(s.rounds)&&s.rounds>=0&&s.rounds<=14&&Number.isInteger(s.position)&&s.position>=1&&s.position<=8&&Number.isInteger(s.expectation)&&s.expectation>=0&&s.expectation<=7&&Number.isInteger(s.maxLevel)&&s.maxLevel>=t.leagueLevel&&s.maxLevel<=9)return s;}catch(e){}return {};
 }
-function developerSave(d,updateStamp=true){if(!developerAccess||SMART_ADVICE_ENABLED)return;if(updateStamp)d.calendarSavedAt=Date.now();const {id,leagueLevel,maxLevel,expectation,position,rounds,rankData,scheduleText,botNames,ratingsText,ratings,botOverrides}=d;try{localStorage.setItem(developerCalendarKey(id),JSON.stringify({id,leagueLevel,maxLevel,expectation,position,rounds,rankData,scheduleText,botNames,ratingsText,ratings,botOverrides,calendarSavedAt:d.calendarSavedAt}));}catch(e){alert(lang==='lv'?'Kalendārs saglabāts tikai šai sesijai. Pārlūka atmiņa nav pieejama.':'Calendar saved for this session only. Browser storage is unavailable.');}}
+function developerSave(d,updateStamp=true){if(!developerAccess||SMART_ADVICE_ENABLED)return;if(updateStamp)d.calendarSavedAt=Date.now();const {id,leagueLevel,maxLevel,expectation,position,rounds,rankData,scheduleText,botNames,ratingsText,ratings,maxRatingsText,maxRatings,botOverrides}=d;try{localStorage.setItem(developerCalendarKey(id),JSON.stringify({id,leagueLevel,maxLevel,expectation,position,rounds,rankData,scheduleText,botNames,ratingsText,ratings,maxRatingsText,maxRatings,botOverrides,calendarSavedAt:d.calendarSavedAt}));}catch(e){alert(lang==='lv'?'Kalendārs saglabāts tikai šai sesijai. Pārlūka atmiņa nav pieejama.':'Calendar saved for this session only. Browser storage is unavailable.');}}
 function developerBase(){const t=forecastTeam;if(!t)return null;const saved=developerInputs.get(t.id)||developerLoad(t);return {...saved,id:t.id,name:t.name,members:t.members,mood:t.mood,seats:t.seats,leagueLevel:t.leagueLevel||saved.leagueLevel};}
 function parseDeveloperCalendar(text,team){
  const norm=s=>s.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase();
@@ -1506,6 +1506,9 @@ function parseDeveloperRatings(text, names){
  }
  if(!Object.keys(out).length)throw Error('No matching rating rows');return out;
 }
+function combinedDeveloperRatings(avg,max){
+ const out={};for(const k of new Set([...Object.keys(avg),...Object.keys(max)])){const a=avg[k],m=max[k];if(a&&m&&a.teamId&&m.teamId&&a.teamId!==m.teamId)throw Error('Rating team ID mismatch: '+k);if(a&&m){out[k]={...a};for(const f of ['total','def','mid','att'])out[k][f]=.85*a[f]+.15*m[f];}else out[k]=a||m;}return out;
+}
 function developerEditor(sec,team){
  const lv=lang==='lv', form=advisorNode('div','');form.style.cssText='display:grid;gap:8px;margin-top:12px';sec.append(form);
  const fields={};
@@ -1540,13 +1543,13 @@ function advisorRender(openLeague=false){
  const lv=lang==='lv',settings=advisorNode('details','');settings.append(advisorNode('summary','',lv?'Atjaunot komandu reitingus un botus':'Update team ratings and bots'));sec.append(settings);
  const names=new Map([[team.id,team.name]]);try{for(const [id,name] of parseDeveloperCalendar(team.scheduleText||'',team).names)names.set(id,name);}catch(e){}
  const key=id=>ratingKey(names.get(id)||String(id));
- const ratings=team.ratings||{}, hasRatings=Object.keys(ratings).length>0, overrides=team.botOverrides||{};
+ const ratings=combinedDeveloperRatings(team.ratings||{},team.maxRatings||{}), hasRatings=Object.keys(ratings).length>0, overrides=team.botOverrides||{};
  const isBot=t=>t.id!==team.id&&(overrides[key(t.id)]??(hasRatings?!ratings[key(t.id)]:Array.isArray(team.botNames)?team.botNames.includes(key(t.id)):false));
  team.rankData={...team.rankData,table:team.rankData.table.map(t=>({...t,isBot:isBot(t),rating:ratings[key(t.id)]||null}))};
- settings.append(advisorNode('p','advisor-simple-variant',lv?'Ielīmē tikai pilno vidējo reitingu tabulu (kopā, aizsardzība, viduslīnija, uzbrukums). Trūkstošās komandas tiks atzīmētas kā iespējamie boti.':'Paste only the complete average ratings table. Missing teams are marked as possible bots.'));
- const area=advisorNode('textarea','');area.rows=5;area.style.width='100%';area.value=team.ratingsText||'';settings.append(area);
+ settings.append(advisorNode('p','advisor-simple-variant',lv?'Ielīmē vidējos un maksimālos reitingus atsevišķi. Svars: 85% Vid. / 15% Max. Ja ir tikai viena tabula, izmanto to.':'Paste average and maximum ratings separately. Weight: 85% average / 15% max. If only one table is available, it is used.'));
+ const area=advisorNode('textarea',''),maxArea=advisorNode('textarea','');for(const [input,label,value] of [[area,lv?'Vidējie reitingi (Vid.)':'Average ratings',team.ratingsText],[maxArea,lv?'Maksimālie reitingi (Max)':'Maximum ratings',team.maxRatingsText]]){settings.append(advisorNode('strong','',label));input.rows=5;input.style.width='100%';input.value=value||'';settings.append(input);}
  const status=advisorNode('p','advisor-simple-variant','');settings.append(status);
- const save=advisorNode('button','forecast-trigger',lv?'Importēt reitingus':'Import ratings');save.type='button';settings.append(save);save.onclick=()=>{try{const r=area.value.trim()?parseDeveloperRatings(area.value,names):{};if(Object.keys(r).length&&!r[key(team.id)])throw Error(lv?'Tabulā nav tavas komandas.':'Your team is missing.');team.ratings=r;team.ratingsText=area.value;team.botOverrides={};developerInputs.set(team.id,team);developerSave(team,false);developerSample=team;advisorRender();}catch(e){status.textContent=e.message;}};
+ const save=advisorNode('button','forecast-trigger',lv?'Importēt reitingus':'Import ratings');save.type='button';settings.append(save);save.onclick=()=>{try{const r=area.value.trim()?parseDeveloperRatings(area.value,names):{},m=maxArea.value.trim()?parseDeveloperRatings(maxArea.value,names):{};for(const x of [r,m])if(Object.keys(x).length&&!x[key(team.id)])throw Error(lv?'Tabulā nav tavas komandas.':'Your team is missing.');combinedDeveloperRatings(r,m);team.ratings=r;team.maxRatings=m;team.ratingsText=area.value;team.maxRatingsText=maxArea.value;developerInputs.set(team.id,team);developerSave(team,false);developerSample=team;advisorRender();}catch(e){status.textContent=e.message;}};
  const list=advisorNode('div','');list.style.cssText='display:grid;gap:5px;margin:8px 0';settings.append(list);const edits={...overrides};
  for(const t of team.rankData.table){const label=advisorNode('label',''),check=advisorNode('input','');check.type='checkbox';check.checked=t.isBot;check.disabled=t.id===team.id;label.style.cssText='display:flex;align-items:center;gap:8px';label.append(check,document.createTextNode((names.get(t.id)||t.id)+(t.rating?' · '+t.rating.total:'')));list.append(label);check.onchange=()=>{edits[key(t.id)]=check.checked;};}
  const apply=advisorNode('button','forecast-trigger',lv?'Saglabāt botu statusu':'Save bot status');apply.type='button';settings.append(apply);apply.onclick=()=>{team.botOverrides=edits;developerInputs.set(team.id,team);developerSave(team,false);developerSample=team;advisorRender();};
@@ -1572,7 +1575,7 @@ function advisorRender(openLeague=false){
  const a=advisorNode('button','forecast-trigger',lv?'Stadiona prognoze':'Arena forecast'),b=advisorNode('button','forecast-trigger',lv?'Līgas prognoze':'League forecast');a.type=b.type='button';tabs.append(a,b);root.prepend(tabs);root.append(panel);
  const names=new Map([[team.id,team.name]]);try{const fixtures=parseDeveloperCalendar(team.scheduleText||'',team);for(const [id,name] of fixtures.names||[])names.set(id,name);}catch(e){}
 
- panel.append(advisorNode('p','advisor-simple-variant',(lv?'Vienotais modelis · Reitingi: ':'Unified model · Ratings: ')+team.rankData.table.filter(t=>t.rating).length+'/8 · '+(lv?'Iespējamie boti: ':'Possible bots: ')+team.rankData.table.filter(t=>t.isBot).length));
+ panel.append(advisorNode('p','advisor-simple-variant',(lv?'Vienotais modelis · Reitingi: ':'Unified model · Ratings: ')+Object.keys(team.ratings||{}).length+'/8 Vid. · '+Object.keys(team.maxRatings||{}).length+'/8 Max · '+(lv?'Iespējamie boti: ':'Possible bots: ')+team.rankData.table.filter(t=>t.isBot).length));
  panel.append(advisorNode('h3','',lv?'Sezonas noslēguma varbūtības':'Final position probabilities'));
  const scroll=advisorNode('div','advisor-league-scroll'),table=advisorNode('table','advisor-league-table');scroll.append(table);panel.append(scroll);
  const head=table.createTHead().insertRow();for(const label of [lv?'Komanda':'Team',...Array.from({length:8},(_,i)=>String(i+1)+'.'),lv?'Vid. punkti':'Avg pts']){const th=advisorNode('th','',label);th.scope='col';head.append(th);}

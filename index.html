@@ -1454,6 +1454,18 @@ function fanForecast(f,l,pos,target,round,mood,expect,move,maxLevel=null,rules=n
  const actual=allowed.includes(move)?move:allowed[0];return {potential,end,next:Math.round(end*(1+actual)),allowed,actual,m,e};
 }
 let forecastTeam=null;
+
+const developerInputs=new Map();
+function developerBase(){const t=forecastTeam;if(!t)return null;const saved=developerInputs.get(t.id)||{};return {...saved,id:t.id,name:t.name,members:t.members,mood:t.mood,seats:t.seats,leagueLevel:t.leagueLevel||saved.leagueLevel};}
+function developerEditor(sec,team){
+ const lv=lang==='lv', form=advisorNode('div','');form.style.cssText='display:grid;gap:8px;margin-top:12px';sec.append(form);
+ const fields={};for(const [key,label,min,max] of [['leagueLevel',lv?'Līgas līmenis':'Division',1,9],['maxLevel',lv?'Zemākais līgas līmenis':'Lowest division',1,9],['position',lv?'Pašreizējā vieta':'Current rank',1,8],['rounds',lv?'Aizvadītās kārtas':'Rounds played',0,14],['expectation',lv?'Sezonas cerības (0–7)':'Season expectation (0–7)',0,7]]){const l=advisorNode('label','',label),i=advisorNode('input','');i.type='number';i.min=min;i.max=max;i.step=1;i.value=team[key]??'';l.append(i);form.append(l);fields[key]=i;}
+ const help=advisorNode('p','advisor-simple-variant',lv?'Ievadi visas 56 spēles: kārta,mājinieku ID,viesu ID,mājinieku vārti,viesu vārti. Nākotnes spēlēm vārtus atstāj tukšus. Izmanto savas komandas īsto TeamID: '+team.id:'Enter all 56 fixtures: round,home ID,away ID,home goals,away goals. Leave future scores blank. Your team ID: '+team.id);form.append(help);
+ const area=advisorNode('textarea','');area.rows=7;area.style.width='100%';area.placeholder='1,123,456,2,1\n7,456,123,,';area.value=team.scheduleText||'';form.append(area);
+ const status=advisorNode('p','advisor-simple-variant','');form.append(status);const btn=advisorNode('button','forecast-trigger',lv?'Saglabāt un aprēķināt':'Save and calculate');btn.type='button';form.append(btn);
+ btn.onclick=()=>{try{const d={...team,rankData:null,scheduleText:area.value};for(const [k,i] of Object.entries(fields)){if(i.value===''||!i.checkValidity())throw Error(lv?'Pārbaudi ievades laukus.':'Check input fields.');d[k]=Number(i.value);}if(d.maxLevel<d.leagueLevel)throw Error('Invalid division depth');if(area.value.trim()){const rows=area.value.trim().split(/\r?\n/).map(line=>{const x=line.split(',').map(s=>s.trim());if(x.length!==5||x.slice(0,3).some(s=>!/^\d+$/.test(s)))throw Error('Invalid fixture row');const [r,h,a]=x.slice(0,3).map(Number);const score=s=>s===''?null:/^\d+$/.test(s)&&Number(s)<=100?Number(s):NaN;return {r,h,a,hg:score(x[3]),ag:score(x[4])};});const ids=[...new Set(rows.flatMap(m=>[m.h,m.a]))];if(rows.length!==56||ids.length!==8||!ids.includes(d.id)||new Set(rows.map(m=>m.h+':'+m.a)).size!==56||rows.some(m=>m.r<1||m.r>14||m.h===m.a||!Number.isSafeInteger(m.h)||!Number.isSafeInteger(m.a)||m.h<=0||m.a<=0||(m.r<=d.rounds? !Number.isInteger(m.hg)||!Number.isInteger(m.ag):m.hg!==null||m.ag!==null))||Array.from({length:14},(_,i)=>i+1).some(r=>{const ms=rows.filter(m=>m.r===r);return ms.length!==4||new Set(ms.flatMap(m=>[m.h,m.a])).size!==8;}))throw Error(lv?'Nepilnīgs vai nekorekts 56 spēļu kalendārs.':'Invalid or incomplete 56-match schedule.');const played=rows.filter(m=>m.r<=d.rounds);const table=ids.map(id=>({id,points:played.reduce((p,m)=>p+(m.h!==id&&m.a!==id?0:m.hg===m.ag?1:(m.h===id?m.hg>m.ag:m.ag>m.hg)?3:0),0)}));d.rankData={table,games:rows.filter(m=>m.r>d.rounds).map(m=>[m.h,m.a]),played};}developerInputs.set(d.id,d);developerSample=d;advisorRender();}catch(e){status.textContent=e.message;}};
+}
+
 function advisorRender(){
  if(!adviceAvailable())return;
  let root=$('advisorBody');const w=adviceWords[lang]||adviceWords.en,t=forecastLabels[lang]||forecastLabels.en;
@@ -1466,6 +1478,7 @@ function advisorRender(){
  const roman=['I','II','III','IV','V','VI','VII','VIII','IX'];
  const data=[[w[5],team?.members,0,999999,advisorNum],[t[0],team?.leagueLevel,1,9,v=>roman[v-1]],[t[1],team?.position,1,8,v=>v+'.'],[t[3],team?.rounds,0,14,v=>v+' / 14'],[t[10],team?.mood,0,11,v=>String(v)],[t[4],team?.expectation,0,7,expectation]];
  for(const [label,v,min,max,fmt] of data)advisorRow(sec,label,valid(v,min,max)?fmt(v):'—');
+ if(developerAccess&&!SMART_ADVICE_ENABLED&&team)developerEditor(sec,team);
  if(!data.every(([,v,min,max])=>valid(v,min,max))){sec.append(advisorNode('p','advisor-simple-variant',labels[2]));return;}
  const fans=team.members, league={value:team.leagueLevel},pos={value:team.position},round={value:team.rounds},mood={value:team.mood},exp={value:team.expectation};
  const plan=advisorSection(root,labels[1]);
@@ -1526,7 +1539,7 @@ function advisorRender(){
  target.addEventListener('change',update);move.addEventListener('change',update);update();
 }
 function initAdvisor(){
- $('advisorOpen').addEventListener('click',()=>{if(!adviceAvailable()||!advisorData)return;if(developerAccess&&!SMART_ADVICE_ENABLED){const base=developerSample||{name:'Demo',id:1,members:Number($('fans').value)||2000,leagueLevel:5,position:3,rounds:6,mood:8,expectation:4,maxLevel:5,seats:[7500,3000,2100,400]};const raw=prompt('Developer — manual forecast data (JSON). Optional: rankData, leagueRules.',JSON.stringify(base));if(raw===null)return;try{const d=JSON.parse(raw);if(!d||typeof d!=='object'||Array.isArray(d))throw Error();for(const [k,min,max] of [['members',1,999999],['leagueLevel',1,9],['position',1,8],['rounds',0,14],['mood',1,11],['expectation',0,7]])if(!Number.isInteger(d[k])||d[k]<min||d[k]>max)throw Error();developerSample=d;}catch{alert('Invalid manual forecast data');return;}}advisorRender();$('advisorDialog').showModal();});
+ $('advisorOpen').addEventListener('click',()=>{if(!adviceAvailable()||!advisorData)return;if(developerAccess&&!SMART_ADVICE_ENABLED){developerSample=developerBase();if(!developerSample)return;}advisorRender();$('advisorDialog').showModal();});
  $('advisorClose').addEventListener('click',()=>$('advisorDialog').close());
  $('advisorDialog').addEventListener('click',e=>{if(e.target===$('advisorDialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 }
@@ -1745,7 +1758,7 @@ dialog.addEventListener('close',()=>link.focus());el('lang').addEventListener('c
  let teams=[],revoked=true,message=null,messageArg='',manual=false,savedAt=0,storageFailed=false,restoring=false,appliedId='',connected=false;
  const forget=el('chppForget'),gate=el('chppGate'),gateConnect=el('chppGateConnect'),main=el('arenaMainPanel');
  let authorized=false,checking=false;
- function setAccess(value){if(!value){developerAccess=false;developerSample=null;if($('advisorDialog').open)$('advisorDialog').close();advisorUpdate(advisorData);}authorized=value;main.inert=!value;gate.hidden=value;connect.hidden=!value;forget.hidden=!value||!teams.length;document.documentElement.classList.toggle('chpp-locked',!value);}
+ function setAccess(value){if(!value){developerAccess=false;developerSample=null;developerInputs.clear();if($('advisorDialog').open)$('advisorDialog').close();advisorUpdate(advisorData);}authorized=value;main.inert=!value;gate.hidden=value;connect.hidden=!value;forget.hidden=!value||!teams.length;document.documentElement.classList.toggle('chpp-locked',!value);}
  setAccess(false);
  function setStatus(i,arg=''){message=i;messageArg=arg;render();}
  function render(){
